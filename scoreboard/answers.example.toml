@@ -1,0 +1,60 @@
+# 정답 설정 (강사용). 환경 구성 후 실제 값으로 채우세요. 이 파일을 answers.toml로 복사해 사용하세요. answers.toml은 git에 올라가지 않습니다.
+#
+# type 종류
+#   text   : accept 목록 중 하나와 같으면 정답 (대소문자, 공백 차이 무시)
+#   number : 답에서 첫 숫자를 뽑아 accept 목록과 비교
+#   all    : keywords가 모두 답에 포함되면 정답 (예: 이름과 버전)
+#   any    : keywords 중 하나라도 포함되면 정답
+#   regex  : pattern으로 검색해 일치하면 정답
+#   manual : 자동 채점 없음. 강사 화면에서 승인하면 제출 시각 기준으로 순위 반영
+#
+# show : 문항이 끝난 뒤 화면에 공개할 정답 (선택)
+
+[Q1]
+type = "all"
+keywords = ["TODO"]
+show = "TODO"
+
+[Q2]
+type = "all"
+keywords = ["TODO"]
+show = "TODO"
+
+[Q3]
+type = "text"
+accept = ["TODO"]
+show = "TODO"
+
+[Q4]
+type = "regex"
+pattern = "TODO"
+show = "TODO"
+
+[Q5]
+type = "text"
+accept = ["TODO"]
+show = "TODO"
+
+[Q6]
+type = "any"
+keywords = ["TODO"]
+show = "TODO"
+
+[Q7]
+type = "any"
+keywords = ["TODO"]
+show = "TODO"
+
+[Q8]
+type = "number"
+accept = ["TODO"]
+show = "TODO"
+
+[Q9]
+type = "any"
+keywords = ["TODO"]
+show = "TODO"
+
+[Q10]
+type = "manual"
+show = "TODO"

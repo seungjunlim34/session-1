@@ -1,0 +1,102 @@
+# 설정 파일. 저장하면 서버 재시작 없이 다음 요청부터 반영됩니다.
+# 점수는 제출 기록에서 매번 계산하므로, 값을 바꾸면 기존 점수도 다시 계산됩니다.
+
+title = "Infra Quiz"
+default_points = 0.5      # 아래 구간을 넘어선 정답자의 점수
+default_time = 120        # 문항 기본 제한 시간(초)
+countdown_sec = 3         # 문항 시작 전 카운트다운(초)
+grace_sec = 1.0           # 통신 지연을 감안한 제출 유예(초)
+max_attempts = 0          # 문항당 최대 제출 횟수 (0이면 무제한)
+cooldown_sec = 2          # 같은 문항 재제출 대기(초)
+
+# 정답 순서 구간. 위에서부터 count명씩 차례로 적용됩니다.
+[[tiers]]
+count = 5
+points = 2.0
+
+[[tiers]]
+count = 10
+points = 1.0
+
+[parts]
+A = "Part A"
+B = "Part B"
+C = "Part C"
+
+[groups.console]
+label = "콘솔팀"
+color = "#38bdf8"
+
+[groups.ai]
+label = "AI팀"
+color = "#f472b6"
+
+[questions.Q1]
+part = "A"
+weight = 1.0
+time = 90
+text = "EKS 클러스터의 이름과 쿠버네티스 버전은?"
+format = "이름, 버전"
+
+[questions.Q2]
+part = "A"
+weight = 1.0
+time = 90
+text = "EKS 노드그룹의 인스턴스 타입과 현재 노드 수는?"
+format = "타입, 개수"
+
+[questions.Q3]
+part = "A"
+weight = 1.0
+time = 90
+text = "EKS 클러스터가 속한 VPC의 CIDR은?"
+format = "CIDR"
+
+[questions.Q4]
+part = "A"
+weight = 1.0
+time = 90
+text = "샘플 앱에 접속하는 ALB의 DNS 이름은?"
+format = "DNS 이름"
+
+[questions.Q5]
+part = "A"
+weight = 1.0
+time = 90
+text = "ECR에 있는 샘플 앱 이미지의 최신 태그는?"
+format = "태그"
+
+[questions.Q6]
+part = "B"
+weight = 1.0
+time = 150
+text = "클러스터 VPC의 보안그룹 중 0.0.0.0/0에서 접근을 허용하는 것의 이름과 포트는?"
+format = "이름, 포트"
+
+[questions.Q7]
+part = "B"
+weight = 1.0
+time = 150
+text = "클러스터의 OIDC 공급자를 신뢰하는 IAM 역할의 이름은?"
+format = "역할 이름"
+
+[questions.Q8]
+part = "B"
+weight = 1.0
+time = 150
+text = "lecture=cj-0202 태그가 붙은 리소스는 총 몇 개인가?"
+format = "개수"
+
+[questions.Q9]
+part = "B"
+weight = 1.0
+time = 150
+text = "보관 기간이 설정되지 않은 CloudWatch 로그 그룹의 이름은?"
+format = "로그 그룹 이름"
+
+[questions.Q10]
+part = "C"
+weight = 1.0
+time = 300
+text = "이 클러스터에 Grafana, Loki, Tempo, Mimir를 설치할 때 가장 먼저 문제가 될 것 같은 지점을 한 가지 찾으세요. 리소스 ID나 설정값 등 근거를 2개 이상 적으세요."
+format = "서술"

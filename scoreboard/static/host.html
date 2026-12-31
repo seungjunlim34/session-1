@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz Host</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.hw{max-width:1280px;margin:0 auto;padding:22px 28px 120px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.hq{font-size:38px;font-weight:800;line-height:1.35;margin:10px 0}
+.htimer{font-size:120px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.ctl{position:fixed;left:0;right:0;bottom:0;padding:14px 22px;background:rgba(16,0,43,.88);backdrop-filter:blur(8px);
+display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;z-index:9}
+.chips span{display:inline-block;margin:3px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.15);font-weight:600}
+.pend{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:rgba(255,255,255,.1);margin:8px 0}
+.pend .t{flex:1;font-size:15px}
+.team .nm{width:140px;font-size:26px}.team .tb{height:46px}.team .sc{width:110px;font-size:30px}
+.hbig .row{font-size:24px;padding:14px}
+.login{max-width:380px;margin:20vh auto;text-align:center}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.hq{font-size:26px}.htimer{font-size:72px}.hw{padding:14px 12px 140px}.podium div{width:30%;font-size:16px}.team .nm{width:80px;font-size:16px}.team .sc{width:64px;font-size:20px}}
+.podium{display:flex;gap:18px;align-items:flex-end;justify-content:center;margin:24px 0}
+.podium div{width:220px;border-radius:18px 18px 0 0;padding:18px 10px;text-align:center;font-weight:800;font-size:24px}
+</style></head><body>
+<div id="app"></div>
+<script>
+let tok=localStorage.getItem("qtok")||"", S=null, off=0;
+const $=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nowS=()=>Date.now()/1000+off;
+const med=["🥇","🥈","🥉"];
+let sig="";
+
+let loginShown=false;
+function loginView(e){
+  if(loginShown&&!e)return;loginShown=true;
+  $.innerHTML=`<div class="login card"><h2>강사 로그인</h2><p class="mute">관리자 토큰을 입력하세요</p>
+  <input id="t" type="password"><div style="height:12px"></div><button class="btn full" id="b">입장</button><p style="color:#fca5a5">${e||""}</p></div>`;
+  document.getElementById("b").onclick=()=>{tok=document.getElementById("t").value;localStorage.setItem("qtok",tok);loginShown=false;poll()};
+  document.getElementById("t").onkeydown=e=>{if(e.key==="Enter")document.getElementById("b").click()};
+}
+async function act(a,extra){
+  const r=await fetch("/api/host/action",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Token":tok},body:JSON.stringify({action:a,...extra})});
+  if(!r.ok){alert((await r.json()).detail)}sig="";poll();
+}
+function bars(){
+  const mx=Math.max(1,...S.groups.map(g=>g.total));
+  return S.groups.map(g=>`<div class="team"><div class="nm" style="color:${g.color}">${esc(g.label)}</div>
+  <div class="tb"><i style="width:${g.total/mx*100}%;background:${g.color}"></i></div><div class="sc">${g.total}</div></div>`).join("");
+}
+function partTable(){
+  const pk=Object.keys(S.parts);
+  return `<table style="width:100%;border-collapse:collapse;font-size:20px;text-align:center"><tr class="mute"><th></th>${pk.map(p=>`<th>${esc(S.parts[p])}</th>`).join("")}<th>합계</th><th>인당</th></tr>
+  ${S.groups.map(g=>`<tr style="border-top:1px solid rgba(255,255,255,.2)"><td style="color:${g.color};font-weight:800;padding:10px;text-align:left">${esc(g.label)}</td>
+  ${pk.map(p=>`<td>${g.parts[p]}</td>`).join("")}<td style="font-weight:800">${g.total}</td><td>${g.avg}</td></tr>`).join("")}</table>`;
+}
+function pendHtml(){
+  if(!S.pending.length)return"";
+  return `<div class="card" style="margin-top:14px"><h2 style="margin-bottom:6px">채점 대기 ${S.pending.length}건</h2>${S.pending.map(p=>`
+  <div class="pend"><div class="t"><b>${esc(p.name)}</b> (${esc(p.grp)}) · ${p.qid}<br>${esc(p.answer)}</div>
+  <button class="btn green" onclick="act('decide',{id:${p.id},approve:true})">정답</button>
+  <button class="btn red" onclick="act('decide',{id:${p.id},approve:false})">오답</button></div>`).join("")}</div>`;
+}
+function ctl(){
+  const ph=S.phase;let b="";
+  if(ph==="lobby")b=`<button class="btn green" onclick="act('start')">▶ 퀴즈 시작</button>`;
+  else if(ph==="question")b=`<button class="btn amber" onclick="act('extend',{seconds:30})">+30초</button>
+    <button class="btn" onclick="act('next')">⏹ 지금 종료하고 결과 보기</button>`;
+  else if(ph==="reveal")b=`<button class="btn green" onclick="act('next')">${S.idx+1>=S.total?"🏆 최종 결과":"다음 문항 ▶"}</button>`;
+  b+=`<button class="btn gray" onclick="if(confirm('모든 기록과 진행 상태를 초기화합니다.'))act('reset')">초기화</button>`;
+  return `<div class="ctl">${b}<span class="mute">접속 ${S.joined}/${S.registered}</span></div>`;
+}
+function view(){
+  const ph=S.phase;let h="";
+  if(ph==="lobby"){
+    h=`<div class="center" style="min-height:70vh"><div style="font-size:90px">🎯</div><h1 style="font-size:64px">${esc(S.title)}</h1>
+    <p class="mute" style="font-size:26px">접속 주소: <b>${location.origin}/</b></p>
+    <div class="card" style="width:100%;max-width:900px"><div class="mute" style="margin-bottom:8px">접속한 참가자 ${S.online.length}명</div>
+    <div class="chips">${S.online.map(o=>`<span>${esc(o.name)}</span>`).join("")||"<span>아직 없음</span>"}</div></div></div>`;
+  }else if(ph==="question"){
+    const cd=nowS()<S.start;
+    h=`<div class="top"><span class="qnum" style="font-size:26px">Q${S.qnum} / ${S.total}</span><span class="pill">제출 ${S.attempts||0}명 · 정답 ${S.solved_count||0}명</span></div>
+    ${cd?`<div class="center" style="min-height:55vh"><div class="cd" id="cd">3</div></div>`:
+    `<div class="grid"><div class="card"><div class="hq">${esc(S.q?S.q.text:"")}</div><div class="fmt" style="font-size:20px">답 형식: ${esc(S.q?S.q.format:"")}</div></div>
+    <div class="card center"><div class="htimer" id="ht">--</div><div class="bar" id="hb" style="width:100%"><i></i></div></div></div>
+    <div class="card" style="margin-top:18px">${bars()}</div>`}${pendHtml()}`;
+  }else if(ph==="reveal"){
+    h=`<div class="top"><span class="qnum" style="font-size:26px">Q${S.qnum} 결과</span></div>
+    <div class="grid"><div class="card"><div class="mute">정답</div><div class="hq">${esc(S.show||"(미설정)")}</div>
+    <div class="mute" style="margin-top:12px">정답 ${S.solved_count}명 / 제출 ${S.attempts}명</div></div>
+    <div class="card hbig"><div class="mute">이번 문항 빠른 정답</div>${(S.solvers||[]).map(s=>`<div class="row"><span class="n">${s.rank}</span><span class="nm">${esc(s.name)}</span><span class="p">+${s.points}</span></div>`).join("")||'<div class="mute" style="padding:10px">없음</div>'}</div></div>
+    <div class="card" style="margin-top:18px">${bars()}</div>
+    <div class="card" style="margin-top:18px">${partTable()}</div>
+    <div class="card hbig" style="margin-top:18px"><div class="mute">개인 순위 TOP 5</div>${S.ranked.map(p=>`<div class="row"><span class="n">${p.rank}</span><span class="nm">${esc(p.name)}</span><span class="p">${p.score}점</span></div>`).join("")}</div>${pendHtml()}`;
+  }else{
+    const c=["#fbbf24","#cbd5e1","#d97706"],ht=[260,200,160],order=[1,0,2];
+    h=`<div class="center"><h1 style="font-size:60px">🏆 최종 결과</h1></div>
+    <div class="podium">${order.filter(i=>S.podium[i]).map(i=>`<div style="background:${c[i]};color:#10002b;height:${ht[i]}px">${med[i]}<br>${esc(S.podium[i].name)}<br>${S.podium[i].score}점</div>`).join("")}</div>
+    <div class="card" style="margin-top:10px">${bars()}</div><div class="card" style="margin-top:18px">${partTable()}</div>`;
+  }
+  $.innerHTML=`<div class="hw">${h}</div>`+ctl();
+}
+function tickT(){
+  if(!S||S.phase!=="question")return;
+  const cd=document.getElementById("cd");
+  if(nowS()<S.start){if(cd)cd.textContent=Math.ceil(S.start-nowS());return}
+  if(cd){sig="";view();return}
+  const left=Math.max(0,S.end-nowS()),ht=document.getElementById("ht"),hb=document.getElementById("hb");
+  if(ht){ht.textContent=left>0?Math.ceil(left):"시간 종료";ht.classList.toggle("low",left<=10);
+    hb.classList.toggle("low",left<=10);hb.firstElementChild.style.width=(left/S.time*100)+"%"}
+}
+async function poll(){
+  if(!tok){loginView();return}
+  try{
+    const r=await fetch("/api/host/state",{headers:{"X-Admin-Token":tok}});
+    if(r.status===401){tok="";localStorage.removeItem("qtok");loginShown=false;loginView("토큰이 올바르지 않습니다.");return}
+    S=await r.json();off=S.now-Date.now()/1000;
+    const s=JSON.stringify([S.phase,S.idx,S.end,S.joined,S.pending,S.groups.map(g=>g.total),S.attempts,S.solved_count,S.online&&S.online.length,S.ranked&&S.ranked.map(p=>p.score),nowS()<S.start]);
+    if(s!==sig){sig=s;view()}
+  }catch(e){}
+}
+setInterval(poll,1000);setInterval(tickT,200);poll();
+</script></body></html>

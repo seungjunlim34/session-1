@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Infra Quiz</title><link rel="stylesheet" href="/static/style.css"></head><body>
+<div class="wrap" id="app"></div>
+<script>
+const $app=document.getElementById("app");
+let code=localStorage.getItem("qcode")||"", S=null, off=0, lastKey="", answered={}, msg=null, tmr=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nowS=()=>Date.now()/1000+off;
+const gcol=g=>(S&&S.groups.find(x=>x.group===g)||{}).color||"#aaa";
+const glab=g=>(S&&S.groups.find(x=>x.group===g)||{}).label||g;
+
+let pickG=localStorage.getItem("qgrp")||"";
+async function loginView(err){
+  let gs=[];try{gs=(await (await fetch("/api/groups")).json())}catch(e){}
+  $app.innerHTML=`<div class="center"><div style="font-size:64px">🎯</div><h1>Infra Quiz</h1>
+  <p class="mute">팀을 선택하고 이름을 입력하세요</p>
+  <div style="width:100%;max-width:360px">
+  <div style="display:flex;gap:10px;margin-bottom:12px">${gs.map(g=>`<button class="btn gt" data-g="${g.group}" style="flex:1;background:${g.color};color:#10002b;box-shadow:0 5px 0 rgba(0,0,0,.35);opacity:${pickG===g.group?1:.45}">${esc(g.label)}</button>`).join("")}</div>
+  <input id="c" placeholder="이름" maxlength="20" autocomplete="off" value="${esc(localStorage.getItem("qname")||"")}">
+  <div style="height:12px"></div><button class="btn full" id="go">입장하기</button>
+  <p id="e" style="color:#fca5a5;min-height:20px">${err||""}</p></div></div>`;
+  document.querySelectorAll(".gt").forEach(b=>b.onclick=()=>{pickG=b.dataset.g;
+    document.querySelectorAll(".gt").forEach(x=>x.style.opacity=x===b?1:.45)});
+  const go=async()=>{const v=document.getElementById("c").value.trim();
+    if(!pickG){document.getElementById("e").textContent="팀을 선택하세요.";return}
+    if(!v){document.getElementById("e").textContent="이름을 입력하세요.";return}
+    const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:v,group:pickG})});
+    if(!r.ok){document.getElementById("e").textContent=(await r.json()).detail;return}
+    const d=await r.json();code=d.code;localStorage.setItem("qcode",code);localStorage.setItem("qname",v);localStorage.setItem("qgrp",pickG);poll()};
+  document.getElementById("go").onclick=go;
+  document.getElementById("c").onkeydown=e=>{if(e.key==="Enter")go()};
+}
+
+function head(){
+  const m=S.me;
+  return `<div class="top"><span class="pill" style="background:${gcol(m.group)};color:#10002b">${esc(glab(m.group))}</span>
+  <span class="mute" style="font-weight:700">${esc(m.name)}</span>
+  <span class="pill">⭐ ${m.score}점 · ${m.rank}위</span></div>`;
+}
+
+function teamBars(){
+  const mx=Math.max(1,...S.groups.map(g=>g.total));
+  return S.groups.map(g=>`<div class="team"><div class="nm" style="color:${g.color}">${esc(g.label)}</div>
+  <div class="tb"><i style="width:${g.total/mx*100}%;background:${g.color}"></i></div>
+  <div class="sc">${g.total}</div></div>`).join("");
+}
+
+function render(){
+  if(!S)return;
+  const ph=S.phase, key=ph+":"+S.idx+":"+(S.me.this_q.status);
+  if(ph==="lobby"){
+    $app.innerHTML=head()+`<div class="center"><div style="font-size:64px">⏳</div><h1>잠시만 기다려 주세요</h1>
+    <p class="mute">강사가 시작하면 첫 문제가 나옵니다</p><span class="pill">접속 ${S.joined}명</span></div>`;
+    return;
+  }
+  if(ph==="question"){
+    if(nowS()<S.start){
+      const n=Math.ceil(S.start-nowS());
+      $app.innerHTML=head()+`<div class="center"><div class="qnum">${S.qnum} / ${S.total}</div><div class="cd" id="cd">${n}</div><p class="mute">준비하세요</p></div>`;
+      return;
+    }
+    if(lastKey!==key){
+      lastKey=key;
+      const st=S.me.this_q.status, q=S.q||{};
+      const locked=st==="solved"||st==="pending";
+      $app.innerHTML=head()+`<div class="card"><div class="top" style="margin:0"><span class="qnum">Q${S.qnum} / ${S.total}</span>
+      <span class="timer" id="tm">--</span></div><div class="bar" id="br"><i></i></div>
+      <div class="qtext">${esc(q.text||"")}</div><div class="fmt">답 형식: ${esc(q.format||"")}</div></div>
+      <div id="fb" style="margin-top:12px"></div>
+      <div style="margin-top:12px">${locked?"":`<textarea id="a" rows="3" placeholder="답안과 근거를 입력하세요">${esc(answered[S.qid]||"")}</textarea>
+      <div style="height:10px"></div><button class="btn full" id="sb">제출하기</button>`}</div>`;
+      const fb=document.getElementById("fb");
+      if(st==="solved")fb.innerHTML=`<div class="card flash-ok pop center" style="padding:28px"><div style="font-size:54px">✅</div><h2>정답! +${S.me.this_q.points}점</h2><p class="mute">시간이 끝날 때까지 기다려 주세요</p></div>`;
+      else if(st==="pending")fb.innerHTML=`<div class="card pop center" style="padding:28px"><div style="font-size:54px">📝</div><h2>제출 완료</h2><p class="mute">강사가 채점합니다</p></div>`;
+      else if(msg)fb.innerHTML=`<div class="card flash-bad shake" style="text-align:center;font-weight:700">${esc(msg)}</div>`;
+      const sb=document.getElementById("sb");
+      if(sb){sb.onclick=submit;document.getElementById("a").oninput=e=>answered[S.qid]=e.target.value}
+    }
+    tickTimer();return;
+  }
+  if(ph==="reveal"){
+    if(lastKey===key)return;lastKey=key;
+    const st=S.me.this_q.status, got=st==="solved";
+    const timeup=st==="none"||st==="wrong";
+    const ans=S.reveal&&S.reveal.show?`<div class="card" style="margin-top:12px"><div class="mute" style="font-size:14px">정답</div><div style="font-size:20px;font-weight:800;margin-top:4px">${esc(S.reveal.show)}</div></div>`:"";
+    $app.innerHTML=head()+`<div class="card ${got?"flash-ok":"flash-bad"} pop center" style="padding:26px">
+    ${got?`<div style="font-size:54px">🎉</div><h2>정답! +${S.me.this_q.points}점</h2>`:
+    st==="pending"?`<div style="font-size:54px">📝</div><h2>채점 중</h2>`:
+    `<div style="font-size:54px">⏰</div><h2>시간 종료</h2><p class="mute" style="margin:0">이번 문항은 득점하지 못했어요</p>`}</div>
+    ${ans}
+    <div class="card" style="margin-top:12px"><div class="mute" style="font-size:14px;margin-bottom:6px">팀 점수</div>${teamBars()}</div>
+    <p class="mute" style="text-align:center;margin-top:16px">다음 문제를 기다리는 중…</p>`;
+    return;
+  }
+  if(ph==="final"){
+    if(lastKey===key)return;lastKey=key;
+    const med=["🥇","🥈","🥉"];
+    $app.innerHTML=head()+`<div class="center"><div style="font-size:64px">🏆</div><h1>퀴즈 종료</h1>
+    <div class="card" style="width:100%"><div class="mute">내 최종 순위</div><div class="big">${S.me.rank}위</div>
+    <div class="mute">${S.me.score}점 / ${S.me.nplayers}명 중</div></div>
+    <div class="card" style="width:100%">${teamBars()}</div>
+    <div style="width:100%">${(S.podium||[]).map((p,i)=>`<div class="row"><span>${med[i]}</span><span class="nm">${esc(p.name)}</span><span class="p">${p.score}점</span></div>`).join("")}</div></div>`;
+  }
+}
+
+function tickTimer(){
+  if(!S||S.phase!=="question")return;
+  const left=Math.max(0,S.end-nowS()), tm=document.getElementById("tm"), br=document.getElementById("br");
+  if(tm){tm.textContent=Math.ceil(left);tm.classList.toggle("low",left<=10);
+    br.classList.toggle("low",left<=10);br.firstElementChild.style.width=(left/S.time*100)+"%"}
+  if(left<=0&&tm&&!document.getElementById("to")){
+    const a=document.getElementById("a"),sb=document.getElementById("sb");
+    if(a)a.disabled=true;if(sb)sb.disabled=true;
+    document.getElementById("fb").insertAdjacentHTML("afterbegin",`<div id="to" class="card flash-bad pop center" style="padding:22px"><div style="font-size:44px">⏰</div><h2>시간 종료!</h2></div>`);
+  }
+}
+
+async function submit(){
+  const a=document.getElementById("a"),sb=document.getElementById("sb"),v=a.value.trim();
+  if(!v)return;sb.disabled=true;
+  const r=await fetch("/api/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,qid:S.qid,answer:v})});
+  const d=await r.json();
+  if(!r.ok){msg=d.detail;lastKey="";sb.disabled=false;fbShow(d.detail);return}
+  if(d.status==="wrong"){msg=d.message;sb.disabled=false;fbShow(d.message);return}
+  msg=null;delete answered[S.qid];lastKey="";poll();
+}
+function fbShow(t){const f=document.getElementById("fb");f.innerHTML=`<div class="card flash-bad shake" style="text-align:center;font-weight:700">${esc(t)}</div>`}
+
+async function poll(){
+  if(!code){loginView();return}
+  try{
+    const r=await fetch("/api/state?code="+encodeURIComponent(code));
+    if(r.status===403){code="";localStorage.removeItem("qcode");loginView("다시 입장해 주세요.");return}
+    S=await r.json();off=S.now-Date.now()/1000;
+    if(S.idx!==(poll.last||-2)||S.phase!==poll.ph){msg=null;poll.last=S.idx;poll.ph=S.phase;lastKey=""}
+    render();
+  }catch(e){}
+}
+setInterval(()=>{if(code)poll()},1000);
+setInterval(()=>{if(S&&S.phase==="question"){if(nowS()<S.start)render();else tickTimer()}},200);
+poll();
+</script></body></html>
