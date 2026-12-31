@@ -1,0 +1,60 @@
+# 정답 설정 (강사용). 환경 구성 후 실제 값으로 채우세요. 이 폴더는 git에 올라가지 않습니다.
+#
+# type 종류
+#   text   : accept 목록 중 하나와 같으면 정답 (대소문자, 공백 차이 무시)
+#   number : 답에서 첫 숫자를 뽑아 accept 목록과 비교
+#   all    : keywords가 모두 답에 포함되면 정답 (예: 이름과 버전)
+#   any    : keywords 중 하나라도 포함되면 정답
+#   regex  : pattern으로 검색해 일치하면 정답
+#   manual : 자동 채점 없음. 강사 화면에서 승인하면 제출 시각 기준으로 순위 반영
+#
+# show : 문항이 끝난 뒤 화면에 공개할 정답 (선택)
+
+[Q1]
+type = "all"
+keywords = ["TODO-cluster-name", "1.31"]
+show = "TODO-cluster-name, 1.31"
+
+[Q2]
+type = "all"
+keywords = ["t3.large", "3"]
+show = "t3.large, 3대"
+
+[Q3]
+type = "text"
+accept = ["10.0.0.0/16"]
+show = "10.0.0.0/16"
+
+[Q4]
+type = "regex"
+pattern = "TODO-alb-prefix.*elb\\.amazonaws\\.com"
+show = "TODO-alb-prefix...elb.amazonaws.com"
+
+[Q5]
+type = "text"
+accept = ["TODO-tag"]
+show = "TODO-tag"
+
+[Q6]
+type = "any"
+keywords = ["TODO-sg-name"]
+show = "TODO-sg-name"
+
+[Q7]
+type = "any"
+keywords = ["TODO-role-name"]
+show = "TODO-role-name"
+
+[Q8]
+type = "number"
+accept = [0]
+show = "0개"
+
+[Q9]
+type = "any"
+keywords = ["TODO-log-group"]
+show = "TODO-log-group"
+
+[Q10]
+type = "manual"
+show = "예: 노드 메모리 부족, gp3 스토리지 클래스 미설정, EBS CSI 드라이버 미설치"
