@@ -1,0 +1,12 @@
+# 강사용 자료(정답표, 환경 구성 코드)는 공개하지 않습니다
+instructor/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# 자격증명
+*.pem
+.env
